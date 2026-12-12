@@ -441,7 +441,7 @@
       if (!json || !json.ok) throw new Error((json && json.error) || '不明なエラー');
       return json.data;
     }, function(err) {
-      if (err.maybeDone) {
+      if (err.maybeDone && !/^get/.test(action)) {   // 読むだけの操作には「反映済みかも」を付けない
         err.message += '（シフト表には反映済みの場合があります。もう一度送る前に「一覧」タブで確かめてください）';
       }
       throw err;
@@ -717,7 +717,7 @@
     selectChip('chips-name', v);
     selectChip('chips-confirm-name', v);
     if (!staffFromUrl) saveName(v);
-    fetchMyShifts(v);
+    fetchMyShifts(v).catch(function() {});   // 失敗は onShiftsUpdated で画面に出す
     fetchPlaceStats(v);
     updateSummary();
     updateProgress();
@@ -1242,7 +1242,7 @@
       var retry = document.createElement('button');
       retry.className = 'btn-retry';
       retry.textContent = '再試行';
-      retry.onclick = function() { fetchMyShifts(sel.name, true); };
+      retry.onclick = function() { fetchMyShifts(sel.name, true).catch(function() {}); };
       n.appendChild(retry);
       return;
     }
@@ -1339,7 +1339,7 @@
       }, Promise.resolve()).then(done, function(err) {
         if (!sent.length) return fail(err);
         rememberPlace(data.name, data.place);
-        fetchMyShifts(sel.name, true);
+        fetchMyShifts(sel.name, true).catch(function() {});
         renderCal();
         updateSummary();
         updateProgress();
@@ -1362,7 +1362,7 @@
       renderCal();
       updateSummary();
       updateProgress();
-      fetchMyShifts(sel.name, true);
+      fetchMyShifts(sel.name, true).catch(function() {});
 
       release();
       scrollToStep('date');
@@ -1541,7 +1541,7 @@
           name: who, year: s.year, month: s.month, startDay: s.startDay, endDay: s.endDay, torihiki: s.torihiki
         });
       },
-      onDone: function() { loadMyShifts(); fetchMyShifts(who, true); },
+      onDone: function() { loadMyShifts(); fetchMyShifts(who, true).catch(function() {}); },
       onFail: function() { loadMyShifts(); }
     });
   }
