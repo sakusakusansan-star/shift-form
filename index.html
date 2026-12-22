@@ -467,7 +467,7 @@
       monthLoaded = true;
     }
     renderCal();
-    if (monthLoaded) { renderQuickPlaces(); updateSummary(); updateProgress(); }
+    if (monthLoaded) { renderQuickPlaces(); updateSummary(); updateProgress(); syncShifts(); }
     callApi('getMonthInfo')
       .then(function(info) {
         // "2026" や "9月" のような文字列でも受け付ける。
@@ -488,6 +488,7 @@
         renderQuickPlaces();
         updateSummary();
         updateProgress();
+        syncShifts();
       })
       .catch(function(err) {
         monthError = err.message; monthErr = err;
@@ -528,6 +529,12 @@
     return p;
   }
 
+  // 表示している月の予定を読む。月がまだ決まっていないあいだは読まない（決まったときに loadMonth から呼ぶ）。
+  // 以前は月が決まる前に「シフト表の月」を読んでいて、シフト表を先に来月へ切り替えると、今月の予定が「まだありません」と出ていた
+  function syncShifts() {
+    if (sel.name && calYear) fetchMyShifts(sel.name).catch(function() {});   // 失敗は onShiftsUpdated で画面に出す
+  }
+
   // ── 月の切り替え ──
   function ymNum(y, m) { return Number(y) * 12 + Number(m) - 1; }
   function computeViewMonths() {
@@ -538,7 +545,11 @@
       for (var n = Math.max(from, to - 2); n < to; n++) viewMonths.splice(viewMonths.length - 1, 0, { year: Math.floor(n / 12), month: n % 12 + 1 });
     }
     renderMonthNav();
+    // 選べる月が変わったら、出ている一覧も読み直す（片方の月だけの一覧のままにしない）
+    var key = viewMonths.map(function(m) { return m.year + '-' + m.month; }).join();
+    if (listMonths !== null && key !== listMonths) loadMyShifts();
   }
+  var listMonths = null, listGen = 0;   // いま出している一覧の月（一覧を出していないあいだは null）
   // 開く月：今月が選べれば今月（11月は11月、12月は12月）。選べなければ、いまのシフト表の月
   function defaultView() {
     var t = new Date(), ty = t.getFullYear(), tm = t.getMonth() + 1;
@@ -717,7 +728,7 @@
     selectChip('chips-name', v);
     selectChip('chips-confirm-name', v);
     if (!staffFromUrl) saveName(v);
-    fetchMyShifts(v).catch(function() {});   // 失敗は onShiftsUpdated で画面に出す
+    syncShifts();
     fetchPlaceStats(v);
     updateSummary();
     updateProgress();
@@ -1236,7 +1247,7 @@
       return n;
     }
 
-    if (shiftCache.name !== sel.name || shiftCache.promise) { note('読み込み中…'); return; }
+    if (shiftCache.name !== sel.name || shiftCache.ym !== viewKey() || shiftCache.promise) { note('読み込み中…'); return; }
     if (shiftCache.error) {
       var n = note('読み込めませんでした');
       var retry = document.createElement('button');
@@ -1400,6 +1411,8 @@
   function loadMyShifts() {
     var listEl = document.getElementById('shift-list');
     document.getElementById('post-box').hidden = true;
+    var my = ++listGen;
+    listMonths = viewMonths.map(function(m) { return m.year + '-' + m.month; }).join();
     if (!confirmName) { listEl.innerHTML = SiegNav.empty('名前を選ぶと表示されます', '上で名前を選んでください'); return; }
     listEl.innerHTML = '<div class="sg-skel-wrap" aria-busy="true" aria-label="読み込み中"><div class="sg-skel card"></div><div class="sg-skel card"></div><div class="sg-skel card"></div></div>';
     // 選べる月が2つ以上なら、両方の月の予定を並べる（今月の残りも、来月の分も直せる）
@@ -1410,8 +1423,9 @@
           });
         })).then(function(lists) { return [].concat.apply([], lists); })
       : fetchMyShifts(confirmName, true);
-    p.then(function(shifts) { renderShiftList(shifts); })
+    p.then(function(shifts) { if (my === listGen) renderShiftList(shifts); })
       .catch(function(err) {
+        if (my !== listGen) return;   // あとから読み直したほうを出す
         listEl.innerHTML = GasClient.errorHtml(err, '読み込めませんでした', 'もう一度読み込む');
         listEl.querySelector('[data-sg-retry]').onclick = function () { loadMyShifts(); };
       });
