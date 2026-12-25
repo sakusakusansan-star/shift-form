@@ -194,7 +194,7 @@
   body { padding-bottom: calc(96px + var(--sg-tabbar-h)); }
   /* ほかの画面の送信バー（sieg-theme.css の .sg-actionbar / .sg-primary）と同じ見た目に。
      案内（あと何つ・選んだ内容）はボタンの上の1行。足りないときはボタンを薄くする（押すと足りない所へ案内する） */
-  .submit-bar { left: 0; right: 0; max-width: none; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  .submit-bar { left: 0; right: 0; max-width: 560px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
     background: color-mix(in srgb, var(--sg-surface) 92%, transparent);
     -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: none; }
   .submit-bar > * { max-width: 528px; margin-left: auto; margin-right: auto; }
@@ -208,7 +208,7 @@
   /* パソコン：右に一覧が出ているので、下のタブ（入力だけになる）は出さない */
   @media (min-width: 1000px) {
     .sg-tabbar { display: none; }
-    .submit-bar { bottom: 0; }
+    .submit-bar { bottom: 0; max-width: none; }
   }
 
   /* ═══ 新しいデザイン：カレンダーは社員のシフト入力と同じ箱の形（押せる日がひと目で分かる） ═══ */
