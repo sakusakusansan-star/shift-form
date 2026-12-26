@@ -174,7 +174,7 @@
   
   /* ═══ 共通の見た目（sieg-theme.css）に合わせる ═══
      色は上ですべて --sg-* につないである。ここでは形と「選択中」の見せ方をそろえる。 */
-  body { background: var(--sg-bg); color: var(--sg-ink); }
+  body { background: var(--sg-bg); color: var(--sg-ink); --sg-two-pad: 10px; }
   /* 本文も下のタブと同じ幅で中央に置く（パソコンで開いても横に伸びない） */
   /* 外枠 .sg-page（sieg-theme.css）が幅を決める。パソコンでは入力の右に一覧を並べる */
   #staff-select-screen { background: var(--sg-bg); }
@@ -208,7 +208,7 @@
   /* パソコン：右に一覧が出ているので、下のタブ（入力だけになる）は出さない */
   @media (min-width: 1000px) {
     .sg-tabbar { display: none; }
-    .submit-bar { bottom: 0; max-width: none; }
+    body.sg-two .submit-bar { bottom: 0; max-width: none; margin-left: 0; margin-right: 0; left: max(10px, calc(50% - 540px)); right: auto; }
   }
 
   /* ═══ 新しいデザイン：カレンダーは社員のシフト入力と同じ箱の形（押せる日がひと目で分かる） ═══ */
