@@ -162,6 +162,20 @@
     .shift-item .date-label { font-size: 16px; font-weight: 800; color: var(--sg-blue); margin-bottom: 6px; }
     .shift-item .detail { font-size: 14px; margin-bottom: 3px; }
     .shift-item .detail span { color: var(--sg-mute); font-size: 12px; margin-right: 6px; }
+    /* 行を押すと開く（開くのは1件だけ）。今月の終わった分はたたむ */
+    .shift-item { padding: 0; }
+    .sh-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .sh-h > span { flex: 1; min-width: 0; }
+    .shift-item .sh-h .date-label { display: block; margin-bottom: 1px; }
+    .sh-h small { display: block; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+    .sh-h svg, .past-h svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--sg-mute); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .sh-h[aria-expanded="true"] svg, .past-h[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .sh-h:focus-visible, .past-h:focus-visible { outline: 2px solid var(--sg-blue); outline-offset: -2px; }
+    .sh-b { padding: 0 14px 14px; }
+    .sh-b[hidden], #past-shifts[hidden] { display: none; }
+    .sh-sub { margin: 4px 2px 8px; font-size: 14px; font-weight: 800; color: var(--sg-ink); }
+    .sh-none { margin: 0 2px 8px; font-size: 13px; color: var(--sg-mute); }
+    .past-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 6px; padding: 8px 14px 8px 2px; border: 0; background: none; color: var(--sg-mute); font: 800 14px/1.4 var(--sg-font); text-align: left; cursor: pointer; }
     .shift-actions { display: flex; gap: 8px; margin-top: 12px; }
     .btn-edit, .btn-delete { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; padding: 13px; border-radius: 10px; font-size: 14px; font-weight: 700; background: var(--sg-surface); min-height: 48px; }
     .btn-edit { border: 2px solid var(--sg-primary); color: var(--sg-blue); }
@@ -724,6 +738,7 @@
   }
   function setName(v) {
     sel.name = v;
+    if (v !== confirmName) { openShift = ''; pastOpen = null; }   // 開閉の状態は、名前を替えたら持ち越さない
     confirmName = v;
     selectChip('chips-name', v);
     selectChip('chips-confirm-name', v);
@@ -1460,22 +1475,53 @@
       listEl.innerHTML = SiegNav.empty('入力済みのシフトはありません', '「入力」で日にちと内容を選んで送ると、ここに並びます');
       return;
     }
-    var html = '';
+    // 今月の分だけ：これからの予定（今日を含む）を上に、終わった日は下にたたむ
+    var now = new Date(), past = [], rest = [], pastDays = 0;
     loadedShifts.forEach(function(s, i) {
+      var isPast = Number(s.year) === now.getFullYear() && Number(s.month) === now.getMonth() + 1 && Number(s.endDay) < now.getDate();
+      if (isPast) pastDays += Number(s.endDay) - Number(s.startDay) + 1;
+      (isPast ? past : rest).push(i);
+    });
+    var open = pastOpen === null ? !rest.length : pastOpen;
+    listEl.innerHTML = (past.length ? '<div class="sh-sub">これからの予定</div>' + (rest.length ? '' : '<div class="sh-none">これからの予定はありません。</div>') : '')
+      + rest.map(shiftHtml).join('')
+      + (past.length ? '<button type="button" class="past-h" aria-controls="past-shifts" aria-expanded="' + open + '"><span>終わった日（' + pastDays + '日）</span>' + CHEV + '</button>'
+        + '<div id="past-shifts"' + (open ? '' : ' hidden') + '>' + past.map(shiftHtml).join('') + '</div>' : '');
+  }
+  var openShift = '', pastOpen = null, CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function shiftKey(s) { return [s.year, s.month, s.startDay, s.endDay].join('-'); }
+  function escHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // 開閉は描き直さずに切りかえる（「元に戻す」を待っている行が出てこないように）
+  document.getElementById('shift-list').addEventListener('click', function(ev) {
+    var h = ev.target.closest('.sh-h'), ph = ev.target.closest('.past-h');
+    if (ph) {
+      pastOpen = ph.getAttribute('aria-expanded') !== 'true';
+      ph.setAttribute('aria-expanded', String(pastOpen));
+      document.getElementById('past-shifts').hidden = !pastOpen;
+    } else if (h) {
+      var was = h.getAttribute('aria-expanded') === 'true';
+      openShift = was ? '' : h.getAttribute('data-k');
+      Array.prototype.forEach.call(this.querySelectorAll('.sh-h'), function(x) {
+        var on = x === h && !was;
+        x.setAttribute('aria-expanded', String(on));
+        x.nextElementSibling.hidden = !on;
+      });
+    }
+  });
+  function shiftHtml(i) {
+      var s = loadedShifts[i], on = openShift === shiftKey(s), html = '';
       var dateStr = s.month + '月' + s.startDay + '日';
       if (s.startDay !== s.endDay) dateStr += ' 〜 ' + s.month + '月' + s.endDay + '日';
       html += '<div class="shift-item">';
-      html += '<div class="date-label">' + dateStr + '</div>';
-      html += '<div class="detail"><span>取引先</span>' + s.torihiki + '</div>';
-      html += '<div class="detail"><span>キャリア</span>' + s.carrier + '</div>';
-      html += '<div class="detail"><span>開催場所</span>' + s.place + '</div>';
-      if (s.hotel) html += '<div class="detail"><span>ホテル</span>' + s.hotel + '</div>';
+      html += '<button type="button" class="sh-h" data-k="' + shiftKey(s) + '" aria-expanded="' + on + '" aria-controls="sh-' + i + '"><span><span class="date-label">' + dateStr + '</span>'
+        + '<small>' + escHtml([s.place, s.torihiki].filter(Boolean).join('　')) + '</small></span>' + CHEV + '</button>';
+      html += '<div class="sh-b" id="sh-' + i + '"' + (on ? '' : ' hidden') + '>';
+      html += '<div class="detail"><span>キャリア</span>' + escHtml(s.carrier) + '</div>';
+      if (s.hotel) html += '<div class="detail"><span>ホテル</span>' + escHtml(s.hotel) + '</div>';
       html += '<div class="shift-actions">';
       html += '<button class="btn-edit" onclick="editShift(' + i + ')"><svg class="sg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg> 直す</button>';
       html += '<button class="btn-delete" onclick="deleteShift(' + i + ', this)"><svg class="sg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> 消す</button>';
-      html += '</div></div>';
-    });
-    listEl.innerHTML = html;
+      return html + '</div></div></div>';
   }
 
   function editShift(i) {
